@@ -356,3 +356,43 @@ pub fn state(state: &SessionState, url: &str, tail: Option<usize>) -> String {
     }
     out
 }
+/// A length of time as people write it, such as 9m or 1h 30m.
+pub fn parse_duration(s: &str) -> Result<std::time::Duration, String> {
+    let d: jiff::SignedDuration = s.parse().map_err(|e: jiff::Error| e.to_string())?;
+    d.try_into()
+        .map_err(|_| "a length of time cannot be negative".to_owned())
+}
+
+/// The other way: 9m.
+pub fn duration(d: std::time::Duration) -> String {
+    jiff::SignedDuration::try_from(d).map_or_else(|_| format!("{d:?}"), |d| format!("{d:#}"))
+}
+
+#[cfg(test)]
+mod duration_tests {
+    use std::time::Duration;
+
+    use super::{duration, parse_duration};
+
+    #[test]
+    fn durations_as_people_write_them() {
+        for (text, secs) in [
+            ("9m", 540),
+            ("15s", 15),
+            ("1h", 3600),
+            ("1h 30m", 5400),
+            ("1h30m", 5400),
+            ("25min", 1500),
+        ] {
+            assert_eq!(
+                parse_duration(text),
+                Ok(Duration::from_secs(secs)),
+                "{text}"
+            );
+        }
+        for bad in ["", "9", "-9m", "soon"] {
+            assert!(parse_duration(bad).is_err(), "{bad}");
+        }
+        assert_eq!(duration(Duration::from_secs(540)), "9m");
+    }
+}
