@@ -43,6 +43,7 @@ should not have to ask, make a token on the Tokens page and give it to them as `
 (or a network secret) with `RT_ENDPOINT`; `rt whoami` shows where `rt` goes and as whom.
 
 `rt init`, which connected one clone at a time, is gone: the name now runs `rt login`.
+It no longer takes `--name`: `rt review open --project` picks one of your projects by name.
 Tokens it got keep working for their one project until they expire.
 
 - `crates/rt`: the command line.
