@@ -63,7 +63,7 @@ fn project_for_cwd(client: &Client, given: Option<String>) -> anyhow::Result<Str
     match found {
         Some(p) => Ok(p.name),
         None => bail!(
-            "{full_name} is no project on {}: pass --project, or run `rt init` here",
+            "{full_name} is no project on {}: pass --project, or open a review here first, which makes it",
             client.base()
         ),
     }
@@ -164,7 +164,7 @@ pub fn project(cmd: ProjectCommand, json: bool) -> anyhow::Result<()> {
                 return output::json(&projects);
             }
             if projects.is_empty() {
-                println!("No projects. Run `rt init` in a repository to connect it.");
+                println!("No projects yet. Opening a review in a repository makes its project.");
             }
             for p in projects {
                 let repo = p.repo.map(|r| r.full_name).unwrap_or_default();
@@ -199,7 +199,11 @@ pub fn whoami(json: bool) -> anyhow::Result<()> {
                     "Agent token `{}` ({}), for {}, created by {}.",
                     t.name,
                     format!("{:?}", t.role).to_lowercase(),
-                    t.projects.join(", "),
+                    if t.projects.is_empty() {
+                        "all your projects".to_owned()
+                    } else {
+                        t.projects.join(", ")
+                    },
                     t.creator.login
                 );
             }
