@@ -74,8 +74,8 @@ pub enum ReviewCommand {
     Wait {
         id: Option<String>,
         /// How long to wait, such as 9m or 1h.
-        #[arg(long, default_value = "9m")]
-        timeout: humantime::Duration,
+        #[arg(long, default_value = "9m", value_parser = crate::output::parse_duration)]
+        timeout: Duration,
         #[command(flatten)]
         agent: AgentArgs,
     },
@@ -524,7 +524,7 @@ pub fn run(cmd: ReviewCommand, json: bool) -> anyhow::Result<()> {
             Ok(())
         }
 
-        ReviewCommand::Wait { id, timeout, agent } => wait(id, timeout.into(), agent, &repo, json),
+        ReviewCommand::Wait { id, timeout, agent } => wait(id, timeout, agent, &repo, json),
 
         ReviewCommand::Record {
             session,
@@ -803,7 +803,7 @@ fn wait(
             WaitOutcome::Timeout => {
                 println!(
                     "No answers sent within {} in review session {id} ({}).",
-                    humantime::format_duration(timeout),
+                    output::duration(timeout),
                     output::counts_line(s)
                 );
                 if s.counts.drafts > 0 {

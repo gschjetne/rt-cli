@@ -28,8 +28,8 @@ pub struct LoginArgs {
     no_browser: bool,
     /// How long to wait for the approval, such as 9m. Run rt login again to go on waiting
     /// on the same link.
-    #[arg(long, default_value = "15m")]
-    timeout: humantime::Duration,
+    #[arg(long, default_value = "15m", value_parser = crate::output::parse_duration)]
+    timeout: Duration,
 }
 
 fn new_verifier() -> String {
@@ -184,7 +184,7 @@ pub fn run(args: LoginArgs, json: bool) -> anyhow::Result<()> {
         rt_api::login_code(&challenge)
     );
 
-    let (token, record) = wait(&client, &verifier, *args.timeout)?;
+    let (token, record) = wait(&client, &verifier, args.timeout)?;
     let config = rt_client::save_login(&endpoint, &token)?;
     PendingLogin::forget();
     if json {
