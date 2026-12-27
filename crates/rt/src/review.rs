@@ -22,8 +22,8 @@ pub enum ReviewCommand {
     Open {
         /// The review document.
         doc: PathBuf,
-        /// The project (default: the registered project of this repository, registering
-        /// it if needed).
+        /// The project, one of yours by its full name (default: this repository's, made if
+        /// it is new).
         #[arg(long)]
         project: Option<String>,
         /// The work package (default: the document's `work_package`, else `default`).
@@ -190,6 +190,13 @@ pub fn origin_remote(repo: &str) -> Option<String> {
         .and_then(|o| String::from_utf8(o.stdout).ok())
         .map(|s| s.trim().to_owned())
         .filter(|s| !s.is_empty())
+}
+
+/// The name of the clone's directory, which names the project of one whose remote names no
+/// repository. None outside a git repository: any directory would name a project.
+fn directory_name(repo: &str) -> Option<String> {
+    let top = rt_client::repo_top(Path::new(repo))?;
+    Some(top.file_name()?.to_string_lossy().into_owned())
 }
 
 /// The session to act on: given, `RT_SESSION`, or the one remembered for this repository.
@@ -372,7 +379,7 @@ pub fn run(cmd: ReviewCommand, json: bool) -> anyhow::Result<()> {
             let attach = (!no_attach).then(|| agent.detect(&repo));
             let result = client.open_session(&OpenSession {
                 project,
-                repo_path: None,
+                repo_path: directory_name(&repo),
                 repo_remote: origin_remote(&repo),
                 work_package: wp,
                 markdown,
@@ -393,7 +400,7 @@ pub fn run(cmd: ReviewCommand, json: bool) -> anyhow::Result<()> {
             }
             print_warnings(&warnings);
             if let Some(p) = &result.registered_project {
-                println!("Registered this repository as project `{p}`.");
+                println!("Made project `{p}` for this repository.");
             }
             println!(
                 "Opened review session {} — {} ({} decisions).",

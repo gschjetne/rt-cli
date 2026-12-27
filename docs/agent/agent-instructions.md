@@ -92,31 +92,39 @@ stands and how to work it.
 ### Finding earlier reviews
 
 Before asking the human something they may have decided already, look:
-`rt search <words>` searches the reviews your token can see, closed ones included: their
+`rt search <words>` searches all the human's reviews, closed ones included: their
 titles, documents, decisions, answers and drafts, notes in the log, and attachments. Every
 word must be there; quote a phrase for the shell as well: `rt search '"cache key"' redb`.
 Each hit names the review (its id, for `review:<id>` links), where in it the words are,
 and its page.
 
-### Connecting to a review-tools instance
+### Logging in
 
-On a person's machine, they connect a clone once with `rt init`, which opens their
-browser; after that `rt` in that clone uses the instance and their project for the
-repository. Elsewhere, `RT_ENDPOINT` points `rt` at the instance, and the token comes from
-`RT_TOKEN`, or in a Claude Code cloud environment from a network secret that the
-environment's proxy adds to your requests; you never see it. `rt whoami` shows which
-server you reach and as whom. If `rt` is missing, install it:
+If `rt` is missing, install it:
 
 ```sh
 curl -fsSL https://github.com/gschjetne/rt-cli/releases/latest/download/install.sh | sh
 ```
 
-If `rt` says a token is missing or refused, ask the human to add or renew the network
-secret (or `RT_TOKEN`); do not ask them to paste a token into the conversation.
+`rt whoami` shows which server you reach and as whom. If it, or any command, says you are
+not logged in, or that a token is missing, refused or expired, run `rt login`. It prints a
+link and a short code, then waits:
 
-The review is its owner's: the person whose token opened it, and the only one who sees
-it, answers it and directs you. Your token reaches their project and nothing else of
-theirs.
+- Run it in the background if your harness can. Give the human the link and the code right
+  away: they open the link on any device, check the code and approve.
+- It ends when they have. If it was cut off or timed out, run it again: the link stays the
+  same for an hour.
+- One login is for all their repositories. It lasts 90 days, or as long as the machine does:
+  a new cloud container needs a new one, unless its environment provides a token (`RT_TOKEN`,
+  or a network secret that the environment's proxy adds to your requests, with
+  `RT_ENDPOINT`). `RT_ENDPOINT` also points `rt` at another instance.
+
+Never ask the human to paste a token into the conversation.
+
+The repository's project is made when you first open a review in it. The review is its
+owner's: the person who logged you in, and the only one who sees it, answers it and directs
+you. You can read all their reviews, in other projects too; keep what you find there out of
+places that others read.
 
 The instance keeps every revision of the document. Never put credentials or other secrets
 in a review document or a note; the server refuses text that looks like one.
