@@ -799,7 +799,6 @@ dependencies = [
  "humantime",
  "jiff",
  "libc",
- "percent-encoding",
  "rt-api",
  "rt-client",
  "serde",
