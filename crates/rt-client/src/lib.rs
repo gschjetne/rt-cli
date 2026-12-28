@@ -1,8 +1,9 @@
 //! Blocking HTTP client of the review-tools JSON API, with endpoint and token discovery.
 //!
-//! The endpoint comes from, in order: `RT_ENDPOINT` (with `RT_TOKEN`); the config file's
-//! entry for the repository the current directory is in (`[repos."<path>"]`, written by
-//! `rt init`); or the config file's `endpoint` and `token`.
+//! The endpoint is `RT_ENDPOINT`, or else the instance last logged in to; the token,
+//! `RT_TOKEN` (with `RT_ENDPOINT`), or else what `rt login` saved for that endpoint in the
+//! config file. A repository that rt before 0.3.0 connected with `rt init` keeps its own
+//! (`[repos."<path>"]`) until its person logs in to the same instance.
 
 pub mod paths;
 pub mod state;
@@ -62,8 +63,12 @@ pub type Result<T> = std::result::Result<T, ClientError>;
 #[derive(serde::Deserialize, Default)]
 struct ConfigFile {
     endpoint: Option<String>,
+    /// For `endpoint`, set by hand.
     token: Option<String>,
-    /// Per repository, by the path of its top directory.
+    /// The token of each instance logged in to, by its endpoint.
+    #[serde(default)]
+    logins: std::collections::BTreeMap<String, String>,
+    /// Per repository, by the path of its top directory: from `rt init`, which is gone.
     #[serde(default)]
     repos: std::collections::BTreeMap<String, RepoConfig>,
 }
@@ -82,53 +87,84 @@ pub fn repo_top(dir: &std::path::Path) -> Option<PathBuf> {
         .map(std::path::Path::to_path_buf)
 }
 
-/// Remember the instance and token for a repository (`rt init`), in the config file, which
-/// only its owner can read. Returns the file's path.
-pub fn save_repo_config(repo: &std::path::Path, endpoint: &str, token: &str) -> Result<PathBuf> {
+impl ConfigFile {
+    fn load() -> Result<Option<Self>> {
+        let path = paths::config_file();
+        let Some(text) = paths::read_own(&path) else {
+            return Ok(None);
+        };
+        toml::from_str(&text)
+            .map(Some)
+            .map_err(|e| ClientError::Other(format!("reading {}: {e}", path.display())))
+    }
+
+    /// The token for an instance, if there is one.
+    fn token_for(&self, url: &str) -> Option<String> {
+        self.logins.get(url).cloned().or_else(|| {
+            let own = self.endpoint.as_deref()?.trim_end_matches('/') == url;
+            own.then(|| self.token.clone()).flatten()
+        })
+    }
+}
+
+/// The instance last logged in to, or set in the config file.
+pub fn saved_endpoint() -> Result<Option<String>> {
+    Ok(ConfigFile::load()?.and_then(|c| c.endpoint))
+}
+
+/// Remember a login (`rt login`) in the config file, which only its owner can read, and make
+/// its instance the one rt uses. Returns the file's path.
+pub fn save_login(endpoint: &str, token: &str) -> Result<PathBuf> {
     let path = paths::config_file();
     let fail =
         |e: &dyn std::fmt::Display| ClientError::Other(format!("writing {}: {e}", path.display()));
-    let mut table: toml::Table = match paths::read_own(&path) {
-        Some(text) => toml::from_str(&text).map_err(|e| fail(&e))?,
-        None => toml::Table::new(),
-    };
-    let repos = table
-        .entry("repos")
-        .or_insert_with(|| toml::Value::Table(toml::Table::new()));
-    let Some(repos) = repos.as_table_mut() else {
-        return Err(fail(&"`repos` is not a table"));
-    };
-    let mut entry = toml::Table::new();
-    entry.insert("endpoint".into(), endpoint.trim_end_matches('/').into());
-    entry.insert("token".into(), token.into());
-    repos.insert(repo.display().to_string(), toml::Value::Table(entry));
-    let text = toml::to_string(&table).map_err(|e| fail(&e))?;
     if !paths::config_is_private() {
         return Err(fail(
             &"no configuration directory of your own to keep a token in; set RT_HOME",
         ));
     }
-    if let Some(dir) = path.parent() {
-        paths::private_dir(dir).map_err(|e| fail(&e))?;
-    }
-    let tmp = path.with_extension("toml.tmp");
-    {
-        use std::io::Write;
-        let mut options = std::fs::OpenOptions::new();
-        options.write(true).create(true).truncate(true);
-        #[cfg(unix)]
-        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-        let mut file = options.open(&tmp).map_err(|e| fail(&e))?;
-        file.write_all(text.as_bytes()).map_err(|e| fail(&e))?;
-    }
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o600))
-            .map_err(|e| fail(&e))?;
-    }
-    std::fs::rename(&tmp, &path).map_err(|e| fail(&e))?;
+    let mut table: toml::Table = match paths::read_own(&path) {
+        Some(text) => toml::from_str(&text).map_err(|e| fail(&e))?,
+        None => toml::Table::new(),
+    };
+    add_login(&mut table, endpoint.trim_end_matches('/'), token).map_err(|e| fail(&e))?;
+    let text = toml::to_string(&table).map_err(|e| fail(&e))?;
+    paths::write_private(&path, text.as_bytes()).map_err(|e| fail(&e))?;
     Ok(path)
+}
+
+fn add_login(
+    table: &mut toml::Table,
+    endpoint: &str,
+    token: &str,
+) -> std::result::Result<(), &'static str> {
+    let previous = table.insert("endpoint".into(), endpoint.into());
+    // A token set by hand belongs to the endpoint it was set with.
+    let by_hand = table.remove("token");
+    let logins = table
+        .entry("logins")
+        .or_insert_with(|| toml::Value::Table(toml::Table::new()))
+        .as_table_mut()
+        .ok_or("`logins` is not a table")?;
+    if let (Some(toml::Value::String(url)), Some(old)) = (previous, by_hand) {
+        logins
+            .entry(url.trim_end_matches('/').to_owned())
+            .or_insert(old);
+    }
+    logins.insert(endpoint.to_owned(), token.into());
+    // The login takes over from the tokens `rt init` got for single repositories there.
+    if let Some(repos) = table.get_mut("repos").and_then(|r| r.as_table_mut()) {
+        repos.retain(|_, entry| {
+            entry
+                .get("endpoint")
+                .and_then(|e| e.as_str())
+                .is_none_or(|e| e.trim_end_matches('/') != endpoint)
+        });
+        if repos.is_empty() {
+            table.remove("repos");
+        }
+    }
+    Ok(())
 }
 
 /// Whether a token may go to `base`: over HTTPS, or plain HTTP to this machine only.
@@ -153,7 +189,7 @@ pub fn may_carry_token(base: &str) -> bool {
 pub fn discover() -> Result<Endpoint> {
     let endpoint = discover_unchecked()?.ok_or_else(|| {
         ClientError::Other(
-            "no review-tools instance for this repository: run `rt init` in it, or set RT_ENDPOINT (and RT_TOKEN)"
+            "not logged in to a review-tools instance: run `rt login`, or set RT_ENDPOINT (and RT_TOKEN)"
                 .into(),
         )
     })?;
@@ -168,17 +204,19 @@ pub fn discover() -> Result<Endpoint> {
 
 fn discover_unchecked() -> Result<Option<Endpoint>> {
     if let Some(url) = std::env::var("RT_ENDPOINT").ok().filter(|s| !s.is_empty()) {
-        let token = std::env::var("RT_TOKEN").ok().filter(|s| !s.is_empty());
+        let url = url.trim().trim_end_matches('/').to_owned();
+        let token = match std::env::var("RT_TOKEN").ok().filter(|s| !s.is_empty()) {
+            Some(token) => Some(token),
+            None => ConfigFile::load()?.and_then(|c| c.token_for(&url)),
+        };
         return Ok(Some(Endpoint {
-            url: url.trim_end_matches('/').to_owned(),
+            url,
             token,
             source: EndpointSource::Env,
         }));
     }
     let config_path = paths::config_file();
-    if let Some(text) = paths::read_own(&config_path) {
-        let config: ConfigFile = toml::from_str(&text)
-            .map_err(|e| ClientError::Other(format!("reading {}: {e}", config_path.display())))?;
+    if let Some(config) = ConfigFile::load()? {
         let repo = std::env::current_dir().ok().and_then(|d| repo_top(&d));
         let for_repo = repo.and_then(|r| config.repos.get(&r.display().to_string()));
         if let Some(RepoConfig {
@@ -192,10 +230,11 @@ fn discover_unchecked() -> Result<Option<Endpoint>> {
                 source: EndpointSource::ConfigFile(config_path),
             }));
         }
-        if let Some(url) = config.endpoint {
+        if let Some(url) = &config.endpoint {
+            let url = url.trim_end_matches('/').to_owned();
             return Ok(Some(Endpoint {
-                url: url.trim_end_matches('/').to_owned(),
-                token: config.token,
+                token: config.token_for(&url),
+                url,
                 source: EndpointSource::ConfigFile(config_path),
             }));
         }
@@ -404,9 +443,9 @@ impl Client {
         self.finish(req.call())
     }
 
-    /// `rt init`: exchange the browser's one-time code for a token. Needs no token.
-    pub fn connect_exchange(&self, req: &ConnectExchange) -> Result<Connected> {
-        self.send("POST", "/connect/exchange", req)
+    /// `rt login`: whether the person has approved, and then the token. Needs no token.
+    pub fn login_poll(&self, req: &LoginPoll) -> Result<LoginStatus> {
+        self.send("POST", "/login", req)
     }
 
     pub fn whoami(&self) -> Result<Whoami> {
@@ -462,7 +501,7 @@ impl Client {
 
     // Search
 
-    /// Search the caller's reviews: a person's own, an agent's in its token's projects.
+    /// Search the caller's reviews: a person's own, an agent's creator's.
     /// The server takes at most 50 hits, 20 unless asked.
     pub fn search(&self, query: &str, limit: Option<u32>) -> Result<SearchResults> {
         let mut path = format!("/search?q={}", segment(query));
@@ -737,5 +776,49 @@ mod tests {
         ] {
             assert!(!may_carry_token(bad), "{bad}");
         }
+    }
+}
+
+#[cfg(test)]
+mod login_tests {
+    use super::*;
+
+    #[test]
+    fn a_login_joins_what_the_config_file_has() {
+        let mut table: toml::Table = toml::from_str(
+            r#"
+            endpoint = "https://hand.example/"
+            token = "by-hand"
+            [repos."/a"]
+            endpoint = "https://rt.example"
+            token = "a"
+            [repos."/b"]
+            endpoint = "https://other.example"
+            token = "b"
+            "#,
+        )
+        .unwrap();
+        add_login(&mut table, "https://rt.example", "new").unwrap();
+        let config: ConfigFile = table.clone().try_into().unwrap();
+        assert_eq!(config.endpoint.as_deref(), Some("https://rt.example"));
+        assert_eq!(
+            config.token_for("https://rt.example").as_deref(),
+            Some("new")
+        );
+        // The one set by hand stays with its own instance, and goes to no other.
+        assert_eq!(
+            config.token_for("https://hand.example").as_deref(),
+            Some("by-hand")
+        );
+        assert_eq!(config.token_for("https://evil.example"), None);
+        // Only that instance's single repositories are taken over.
+        assert_eq!(config.repos.keys().collect::<Vec<_>>(), ["/b"]);
+
+        add_login(&mut table, "https://rt.example", "newer").unwrap();
+        let config: ConfigFile = table.try_into().unwrap();
+        assert_eq!(
+            config.token_for("https://rt.example").as_deref(),
+            Some("newer")
+        );
     }
 }
