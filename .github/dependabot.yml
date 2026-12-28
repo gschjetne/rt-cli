@@ -19,3 +19,7 @@ updates:
       interval: weekly
     cooldown:
       default-days: 14
+    # Our own releases, moved by hand. Dependabot takes the newest tag older than the
+    # cooldown, even one older than the tag in use, and proposes a downgrade.
+    ignore:
+      - dependency-name: rt-api
