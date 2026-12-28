@@ -1,6 +1,6 @@
 mod agent;
 mod connect;
-mod init;
+mod login;
 mod manage;
 mod output;
 mod review;
@@ -34,20 +34,21 @@ enum Command {
     /// Work packages: a milestone's worth of work.
     #[command(subcommand)]
     Wp(manage::WpCommand),
-    /// Projects: yours, one for each repository or name you connected with rt init.
+    /// Projects: yours, one for each repository you have had reviews in.
     #[command(subcommand)]
     Project(manage::ProjectCommand),
     /// Search your reviews: titles, documents, decisions, answers and drafts, notes in the
-    /// log, and attachments. An agent's token finds only its projects' reviews.
+    /// log, and attachments.
     Search(search::SearchArgs),
-    /// Connect this repository to a review-tools instance in the cloud: sign in in the
-    /// browser, connect the clone to your project for it, and get an agent token for that
-    /// project. Remembered for this repository only.
-    Init(init::InitArgs),
+    /// Log in to a review-tools instance, once for every repository on this machine. Prints
+    /// a link that you, or the person you are an agent of, open on any device to approve, and
+    /// waits.
+    #[command(alias = "init")]
+    Login(login::LoginArgs),
     /// Print the snippet for a project's agent instructions file (CLAUDE.md, AGENTS.md).
     AgentInstructions,
     /// Which server rt talks to, and who that server takes it for: a quick check of
-    /// RT_ENDPOINT and the token (RT_TOKEN, or a Claude Code network secret).
+    /// the login (`rt login`, RT_ENDPOINT and RT_TOKEN, or a Claude Code network secret).
     Whoami,
 }
 
@@ -81,7 +82,7 @@ fn main() -> ExitCode {
             Ok(())
         }
         Command::Whoami => manage::whoami(json),
-        Command::Init(args) => init::run(args, json),
+        Command::Login(args) => login::run(args, json),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,

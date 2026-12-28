@@ -17,24 +17,34 @@ irm https://github.com/gschjetne/rt-cli/releases/latest/download/install.ps1 | i
 Both check the download against the release's `SHA256SUMS`. Each build also carries
 build provenance: `gh attestation verify rt-x86_64-linux --repo gschjetne/rt-cli`.
 
-Then, in a clone:
+Then log in, once for all your repositories, and tell a repository's agents how to use it:
 
 ```sh
-rt init          # sign in, connect this clone to your project, get an agent token
+rt login
 rt agent-instructions >> CLAUDE.md
 ```
 
-Every project is yours alone: nobody else sees it or its reviews, and the agent token
-`rt init` gets reaches that project only. A clone of a repository on GitHub connects to
-your project for the repository, so all your clones of it share one. Any other clone, with
-no remote or one on another host such as Gerrit, connects to a project named after its
-directory (`rt init --name` chooses another); the same name in another clone connects to
-the same project. You sign in with GitHub, and an instance lets in only the accounts its
-operator allows.
+`rt login` prints a link to open on any device, so it works the same on a laptop, over SSH
+and in a cloud agent's container: the agent gives you the link, you check the code and
+approve on your phone, and `rt` carries on.
 
-`rt init` connects to https://rt.schjetne.dev unless `RT_ENDPOINT` names another
-instance. Agents in containers use `RT_ENDPOINT` and `RT_TOKEN` (or a network secret);
-`rt whoami` shows where `rt` goes and as whom.
+Everything is yours alone: nobody else sees your projects or reviews. An agent that is
+logged in reads all your reviews and opens and works reviews as yours, but cannot answer or
+accept for you. A login lasts 90 days; the instance's Tokens page lists them and revokes
+them. You sign in with GitHub, and an instance lets in only the accounts its operator allows.
+
+A project is made when a review is first opened in a repository. All your clones of the
+repository the `origin` remote names, on GitHub or any other host, share one; a clone
+without a remote gets a project named after its directory.
+
+`rt login` goes to https://rt.schjetne.dev unless `RT_ENDPOINT` names another instance, and
+rt uses the instance you last logged in to unless `RT_ENDPOINT` is set. For agents that
+should not have to ask, make a token on the Tokens page and give it to them as `RT_TOKEN`
+(or a network secret) with `RT_ENDPOINT`; `rt whoami` shows where `rt` goes and as whom.
+
+`rt init`, which connected one clone at a time, is gone: the name now runs `rt login`.
+It no longer takes `--name`: `rt review open --project` picks one of your projects by name.
+Tokens it got keep working for their one project until they expire.
 
 - `crates/rt`: the command line.
 - `crates/rt-client`: the HTTP client of the API, with endpoint and token discovery.
