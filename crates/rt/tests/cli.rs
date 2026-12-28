@@ -75,7 +75,7 @@ fn without_an_instance_rt_says_how_to_get_one() {
         .unwrap();
     assert!(!out.status.success());
     let err = String::from_utf8_lossy(&out.stderr);
-    assert!(err.contains("run `rt init`"), "{err}");
+    assert!(err.contains("run `rt login`"), "{err}");
 }
 
 #[test]

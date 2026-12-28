@@ -57,7 +57,7 @@ pub fn state_dir() -> PathBuf {
     }
 }
 
-/// The client configuration: `endpoint` and `token`.
+/// The client configuration: the instance and its logins.
 pub fn config_file() -> PathBuf {
     match home_override() {
         Some(home) => home.join("config.toml"),
@@ -89,10 +89,39 @@ pub fn private_dir(dir: &std::path::Path) -> std::io::Result<()> {
     Ok(())
 }
 
+/// Write a file only its owner can read, in a private directory, all at once.
+pub fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    if let Some(dir) = path.parent() {
+        private_dir(dir)?;
+    }
+    let tmp = path.with_extension(format!("tmp{}", std::process::id()));
+    {
+        use std::io::Write;
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create(true).truncate(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+        let mut file = options.open(&tmp)?;
+        // An existing file keeps its mode; this one must not.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            file.set_permissions(std::fs::Permissions::from_mode(0o600))?;
+        }
+        file.write_all(bytes)?;
+    }
+    std::fs::rename(&tmp, path)
+}
+
 /// Whether the config directory is the person's own, rather than the shared fallback
 /// under the temporary directory, which must never hold tokens.
 pub fn config_is_private() -> bool {
     home_override().is_some() || dirs::config_dir().is_some()
+}
+
+/// The login `rt login` is waiting for.
+pub fn pending_login_file() -> PathBuf {
+    state_dir().join("login.json")
 }
 
 pub fn client_state_file() -> PathBuf {
