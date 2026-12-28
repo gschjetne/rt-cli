@@ -602,7 +602,7 @@ version = "0.1.36"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a1cd2b3c7d559deea925c21c9ec750b70fccb124d77d9d66bdaad54796a61be2"
 dependencies = [
- "getrandom 0.4.3",
+ "getrandom 0.4.4",
  "libc",
 ]
 
@@ -813,7 +813,7 @@ dependencies = [
 [[package]]
 name = "rt-api"
 version = "0.3.0"
-source = "git+https://github.com/gschjetne/rt-api?rev=35f6c3064691e29a905bfb1ea42b1c3725aedfe9#35f6c3064691e29a905bfb1ea42b1c3725aedfe9"
+source = "git+https://github.com/gschjetne/rt-api?rev=2e81a89680969544f491f65b5506ada28850db41#2e81a89680969544f491f65b5506ada28850db41"
 dependencies = [
  "jiff",
  "pulldown-cmark",
