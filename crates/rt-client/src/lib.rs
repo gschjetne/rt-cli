@@ -434,6 +434,10 @@ impl Client {
         self.finish(self.decorate(req).send_json(body))
     }
 
+    fn delete(&self, path: &str) -> Result<()> {
+        self.finish(self.decorate(self.agent.delete(self.url(path))).call())
+    }
+
     pub fn health(&self) -> Result<Health> {
         let req = self
             .decorate(self.agent.get(self.url("/health")))
@@ -450,6 +454,30 @@ impl Client {
 
     pub fn whoami(&self) -> Result<Whoami> {
         self.get("/whoami")
+    }
+
+    // Webhooks
+
+    /// The caller's webhooks, an agent's creator's.
+    pub fn webhooks(&self) -> Result<Vec<Webhook>> {
+        self.get("/webhooks")
+    }
+
+    pub fn create_webhook(&self, req: &CreateWebhook) -> Result<Webhook> {
+        self.send("POST", "/webhooks", req)
+    }
+
+    pub fn delete_webhook(&self, id: &str) -> Result<()> {
+        self.delete(&format!("/webhooks/{}", segment(id)))
+    }
+
+    /// Send a webhook a test event, and say what came of it.
+    pub fn test_webhook(&self, id: &str) -> Result<WebhookDelivery> {
+        self.send(
+            "POST",
+            &format!("/webhooks/{}/test", segment(id)),
+            &serde_json::json!({}),
+        )
     }
 
     // Projects and work packages

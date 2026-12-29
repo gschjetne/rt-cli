@@ -5,6 +5,7 @@ mod manage;
 mod output;
 mod review;
 mod search;
+mod webhook;
 
 use std::process::ExitCode;
 
@@ -37,6 +38,10 @@ enum Command {
     /// Projects: yours, one for each repository you have had reviews in.
     #[command(subcommand)]
     Project(manage::ProjectCommand),
+    /// Webhooks: where the instance POSTs an event when a review waits for a decision, to
+    /// wake an agent that coordinates others.
+    #[command(subcommand)]
+    Webhook(webhook::WebhookCommand),
     /// Search your reviews: titles, documents, decisions, answers and drafts, notes in the
     /// log, and attachments.
     Search(search::SearchArgs),
@@ -76,6 +81,7 @@ fn main() -> ExitCode {
         Command::Review(cmd) => review::run(cmd, json),
         Command::Wp(cmd) => manage::wp(cmd, json),
         Command::Project(cmd) => manage::project(cmd, json),
+        Command::Webhook(cmd) => webhook::run(cmd, json),
         Command::Search(args) => search::run(args, json),
         Command::AgentInstructions => {
             print!("{}", agent::INSTRUCTIONS);

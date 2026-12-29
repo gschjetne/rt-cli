@@ -794,7 +794,7 @@ dependencies = [
 
 [[package]]
 name = "rt"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "anyhow",
  "base64",
@@ -812,8 +812,8 @@ dependencies = [
 
 [[package]]
 name = "rt-api"
-version = "0.3.0"
-source = "git+https://github.com/gschjetne/rt-api?tag=v0.3.0#2e81a89680969544f491f65b5506ada28850db41"
+version = "0.4.0"
+source = "git+https://github.com/gschjetne/rt-api?tag=v0.4.0#b427bf9b34190728bac5ec83494d32b3be3bde37"
 dependencies = [
  "jiff",
  "pulldown-cmark",
@@ -825,7 +825,7 @@ dependencies = [
 
 [[package]]
 name = "rt-client"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "dirs",
  "libc",

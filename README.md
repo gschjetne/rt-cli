@@ -46,6 +46,17 @@ should not have to ask, make a token on the Tokens page and give it to them as `
 It no longer takes `--name`: `rt review open --project` picks one of your projects by name.
 Tokens it got keep working for their one project until they expire.
 
+An agent that coordinates others need not poll their reviews: it registers a webhook, and
+the instance POSTs it a small JSON event when a review waits for you, and when you answer or
+accept it or it is closed.
+
+```sh
+printf %s "$SECRET" | rt webhook add https://hooks.example.com/... --bearer-file -
+rt webhook test <id>
+rt webhook list
+rt webhook delete <id>
+```
+
 - `crates/rt`: the command line.
 - `crates/rt-client`: the HTTP client of the API, with endpoint and token discovery.
 - `docs/agent`: what agents read: the instructions `rt agent-instructions` prints, and
