@@ -12,7 +12,8 @@ use crate::output;
 #[derive(Subcommand)]
 pub enum WebhookCommand {
     /// Register a webhook. The instance POSTs a small JSON event there when a review is
-    /// opened with decisions for the human, or a revision adds or changes some.
+    /// opened with decisions for the human or a revision adds or changes some, and when the
+    /// human answers or accepts it, or it is closed.
     Add(AddArgs),
     /// List your webhooks and what came of the latest delivery to each. Never their secrets.
     List,
