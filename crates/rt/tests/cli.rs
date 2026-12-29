@@ -93,3 +93,26 @@ fn a_token_goes_over_https_only() {
     let err = String::from_utf8_lossy(&out.stderr);
     assert!(err.contains("plain HTTP"), "{err}");
 }
+
+/// A webhook needs a secret, and the secret is read before the server is contacted.
+#[test]
+fn a_webhook_needs_a_secret_from_a_file() {
+    let env = Env::new();
+    let url = "https://hooks.example.com/x";
+    let stderr = |args: &[&str]| {
+        let out = env.rt(args);
+        assert!(!out.status.success());
+        String::from_utf8_lossy(&out.stderr).into_owned()
+    };
+    let err = stderr(&["webhook", "add", url]);
+    assert!(err.contains("--bearer-file"), "{err}");
+    env.write("empty", "\n");
+    let err = stderr(&["webhook", "add", url, "--bearer-file", "empty"]);
+    assert!(err.contains("is empty"), "{err}");
+    env.write("secret", "s3cret\n");
+    let err = stderr(&["webhook", "add", url, "--bearer-file", "secret"]);
+    assert!(
+        err.contains("cannot reach") && !err.contains("s3cret"),
+        "{err}"
+    );
+}
