@@ -70,13 +70,15 @@ fn delivery_line(d: &WebhookDelivery) -> String {
         .unwrap_or_default();
     let state = match d.state {
         WebhookDeliveryState::Delivered => "delivered",
-        WebhookDeliveryState::Retrying => "not delivered yet, will be tried again",
         WebhookDeliveryState::Failed => "FAILED",
     };
+    let tries = match d.attempts {
+        1 => String::new(),
+        n => format!("{n} tries, "),
+    };
     format!(
-        "{} {state}{why} (attempt {}, {})",
+        "{} {state}{why} ({tries}{})",
         d.event_type,
-        d.attempt,
         output::ago(d.at)
     )
 }
