@@ -813,7 +813,7 @@ dependencies = [
 [[package]]
 name = "rt-api"
 version = "0.4.0"
-source = "git+https://github.com/gschjetne/rt-api?rev=75f9e01e68249821386f7725b5ec7877b5592eda#75f9e01e68249821386f7725b5ec7877b5592eda"
+source = "git+https://github.com/gschjetne/rt-api?tag=v0.4.0#b427bf9b34190728bac5ec83494d32b3be3bde37"
 dependencies = [
  "jiff",
  "pulldown-cmark",

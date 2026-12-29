@@ -10,7 +10,7 @@ license = "MIT"
 repository = "https://github.com/gschjetne/rt-cli"
 
 [workspace.dependencies]
-rt-api = { git = "https://github.com/gschjetne/rt-api", rev = "75f9e01e68249821386f7725b5ec7877b5592eda" }
+rt-api = { git = "https://github.com/gschjetne/rt-api", tag = "v0.4.0" }
 rt-client = { path = "crates/rt-client" }
 
 serde = { version = "1", features = ["derive"] }

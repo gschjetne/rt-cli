@@ -58,7 +58,10 @@ fn read_secret(file: Option<&str>) -> anyhow::Result<Option<String>> {
     };
     let secret = text.trim();
     if secret.is_empty() {
-        bail!("the secret in {file} is empty");
+        match file {
+            "-" => bail!("the secret on standard input is empty"),
+            _ => bail!("the secret in {file} is empty"),
+        }
     }
     Ok(Some(secret.to_owned()))
 }
